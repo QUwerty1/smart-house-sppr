@@ -49,6 +49,10 @@ class RuleValidationError(ValueError):
     """Raised when JSON is not a member of the closed rule language."""
 
 
+class EvaluationLimitError(RuntimeError):
+    """Raised when inference exceeds its explicit execution bound."""
+
+
 @dataclass(frozen=True, slots=True)
 class Condition:
     fact_type: str
@@ -79,6 +83,7 @@ class Evaluation:
     rule_id: str
     conclusions: tuple[Conclusion, ...]
     matched: bool = True
+    derived_facts: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -200,16 +205,24 @@ def _quote(value: Any) -> str:
     return ""  # pragma: no cover
 
 
-def _clips_condition(node: Mapping[str, Any]) -> str:
+def _clips_condition(node: Mapping[str, Any], counter: list[int] | None = None) -> str:
+    counter = counter if counter is not None else [0]
     if "leaf" in node:
         leaf = node["leaf"]
+        variable = f"?value{counter[0]}"
+        counter[0] += 1
         op = {"eq": "eq", "neq": "neq", "gt": ">", "gte": ">=", "lt": "<", "lte": "<=", "in": "eq"}[leaf["operator"]]
         # A generic trusted template keeps user field names in data, not syntax.
-        test = f"({op} ?value {_quote(leaf['value'])})"
-        return f"(rule-fact (fact-type {_quote(leaf['fact_type'])}) (field {_quote(leaf['field'])}) (value ?value)) (test {test})"
+        test = f"({op} {variable} {_quote(leaf['value'])})"
+        return f"(rule-fact (fact-type {_quote(leaf['fact_type'])}) (field {_quote(leaf['field'])}) (value {variable})) (test {test})"
     source_key = "all" if "all" in node else "any"
     clips_key = "and" if source_key == "all" else "or"
-    return f"({clips_key} " + " ".join(_clips_condition(item) for item in node[source_key]) + ")"
+    if source_key == "all":
+        return f"({clips_key} " + " ".join(_clips_condition(item, counter) for item in node[source_key]) + ")"
+    # Each OR branch is a complete CE group.  Without the explicit `and`,
+    # CLIPS can evaluate a branch's test before its variable is bound.
+    branches = [f"(and {_clips_condition(item, counter)})" for item in node[source_key]]
+    return f"({clips_key} " + " ".join(branches) + ")"
 
 
 def compile(rules: Rule | Iterable[Rule]) -> CompiledRules:
@@ -267,11 +280,48 @@ def _evaluate_condition(node: Mapping[str, Any], facts: Mapping[Any, Any]) -> bo
     return all(values) if "all" in node else any(values)
 
 
-def evaluate(rules: Iterable[Rule], facts: Mapping[Any, Any]) -> tuple[Evaluation, ...]:
-    """Evaluate rules without truth-testing UNKNOWN (unknown leaves simply do not fire)."""
+def evaluate(
+    rules: Iterable[Rule], facts: Mapping[Any, Any], *, max_steps: int = 100
+) -> tuple[Evaluation, ...]:
+    """Run bounded forward chaining over a private fact snapshot.
+
+    A rule fires at most once per evaluation.  This makes cycles finite while
+    still allowing a derived fact to enable a later rule.  The caller receives
+    only value objects; the input mapping is never mutated.
+    """
     if not isinstance(facts, Mapping):
         raise TypeError("facts must be a mapping of fields or fact types")
-    return tuple(Evaluation(rule.id, rule.conclusions) for rule in rules if _evaluate_condition(rule.conditions, facts))
+    if not isinstance(max_steps, int) or max_steps < 1:
+        raise ValueError("max_steps must be a positive integer")
+    working: dict[Any, Any] = dict(facts)
+    fired: set[str] = set()
+    results: list[Evaluation] = []
+    steps = 0
+    items = tuple(rules)
+    while True:
+        progress = False
+        for rule in items:
+            if rule.id in fired or not _evaluate_condition(rule.conditions, working):
+                continue
+            steps += 1
+            if steps > max_steps:
+                raise EvaluationLimitError(f"inference step limit exceeded: {max_steps}")
+            fired.add(rule.id)
+            derived: list[str] = []
+            for conclusion in rule.conclusions:
+                if conclusion.type != "derive_fact":
+                    continue
+                fact_type = conclusion.payload["fact_type"]
+                values = conclusion.payload["values"]
+                current = working.get(fact_type, {})
+                if not isinstance(current, Mapping):
+                    current = {}
+                working[fact_type] = {**current, **values}
+                derived.append(fact_type)
+            results.append(Evaluation(rule.id, rule.conclusions, derived_facts=tuple(derived)))
+            progress = True
+        if not progress:
+            return tuple(results)
 
 
-__all__ = ["CONCLUSION_TYPES", "MEASURES", "OPERATORS", "CompiledRules", "Conclusion", "Condition", "Evaluation", "Rule", "RuleValidationError", "compile", "evaluate", "load_rules", "validate"]
+__all__ = ["CONCLUSION_TYPES", "MEASURES", "OPERATORS", "CompiledRules", "Conclusion", "Condition", "Evaluation", "EvaluationLimitError", "Rule", "RuleValidationError", "compile", "evaluate", "load_rules", "validate"]

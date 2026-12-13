@@ -5,11 +5,22 @@ without changing the domain and expert services.  Rules are kept as a draft
 catalogue, while :class:`RulesetProvider` owns the immutable active snapshots.
 """
 
+import os
 from datetime import date
 from typing import Any
 from uuid import uuid4
 
-from .domain import FactType
+from .domain import (
+    UNKNOWN,
+    Device,
+    DeviceCapability,
+    DeviceProfile,
+    DeviceType,
+    FactType,
+    SupportStatus,
+)
+from .energy import optimize
+from .persistence import ConsultationRepository
 from .rules import (
     CONCLUSION_TYPES,
     MEASURES,
@@ -38,9 +49,10 @@ def _rule_json(rule: Rule, status: str = "draft") -> dict[str, Any]:
     return {**_rule_raw(rule), "status": status}
 
 
-def create_app():
+def create_app(database_path: str | None = None):
     try:
         from fastapi import FastAPI, HTTPException
+        from fastapi.middleware.cors import CORSMiddleware
         from pydantic import BaseModel, Field
     except ImportError as exc:  # pragma: no cover - environment dependent
         raise RuntimeError("Install FastAPI and Pydantic to run the HTTP API") from exc
@@ -68,13 +80,28 @@ def create_app():
         capabilities: list[str] = Field(default_factory=list)
 
     app = FastAPI(title="Smart House SPPR", version="0.1.0")
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
     initial_rules = list(load_rules())
     provider = RulesetProvider(initial_rules)
+    configured_database = database_path or os.getenv("SPPR_DATABASE")
+    repository = ConsultationRepository(configured_database) if configured_database is not None else None
+    demo_home = {
+        "id": "demo-home", "name": "Демонстрационный дом",
+        "rooms": [{"id": "living-room", "name": "Гостиная"}],
+        "devices": [{"id": "demo-ac", "name": "Кондиционер", "type": "air_conditioner", "critical": False}],
+        "preferences": {"comfort": "balanced"},
+    }
     store: dict[str, Any] = {
-        "homes": {},
+        "homes": {demo_home["id"]: demo_home},
         "profiles": {},
         "rules": {rule.id: {"rule": rule, "status": "active"} for rule in initial_rules},
-        "consultations": {},
+        "consultations": {item["consultationId"]: item for item in repository.all()} if repository else {},
     }
 
     def current_rules() -> tuple[Rule, ...]:
@@ -262,13 +289,35 @@ def create_app():
             raise HTTPException(422, detail="mode must be analysis, balanced, or target")
         get_home(request.home_id)
         snapshot = provider.active()
-        result = run_consultation(snapshot.rules, request.facts)
+        result = run_consultation(snapshot.rules, request.facts, engine="auto")
+        synthetic_devices: dict[str, Device] = {}
+        for recommendation in result.recommendations:
+            code = recommendation.device_id
+            if code not in synthetic_devices:
+                capabilities = tuple(
+                    DeviceCapability(capability, SupportStatus.SUPPORTED)
+                    for capability in recommendation.measure.required_capabilities
+                )
+                synthetic_devices[code] = Device(
+                    code, request.home_id, "room-unknown", "Consultation device",
+                    DeviceProfile(f"profile-{code}", DeviceType.OTHER, "Consultation device"),
+                    capabilities, available=True,
+                )
+        plan_result = optimize(
+            result.recommendations, tuple(synthetic_devices.values()), mode=request.mode,
+            baseline_kwh=request.facts.get("baseline_kwh", UNKNOWN), target_kwh=request.target_kwh if request.target_kwh is not None else UNKNOWN,
+        )
         consultation_id = f"consult-{uuid4().hex}"
         response = {
             "consultationId": consultation_id,
             "rulesetVersion": snapshot.version,
             "status": result.status,
             "mode": request.mode,
+            "inputSnapshot": {"homeId": request.home_id, "mode": request.mode, "period": request.period,
+                              "facts": request.facts, "targetKwh": request.target_kwh},
+            "plan": {"recommendationIds": [item.id for item in plan_result.plan.recommendations],
+                     "savingKwh": None if plan_result.plan.saving_kwh is UNKNOWN else plan_result.plan.saving_kwh,
+                     "targetStatus": plan_result.plan.target_status.value, "reasons": plan_result.plan.reasons},
             "recommendations": [
                 {"id": recommendation.id, "deviceId": recommendation.device_id,
                  "measureCode": recommendation.measure.code, "savingKwh": None,
@@ -284,6 +333,8 @@ def create_app():
             ],
         }
         store["consultations"][consultation_id] = response
+        if repository:
+            repository.save(consultation_id, snapshot.version, response["inputSnapshot"], response)
         return response
 
     @app.get("/api/consultations")

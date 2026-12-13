@@ -1,5 +1,6 @@
 import unittest
 
+from smart_house_sppr.clips_runtime import run_clips
 from smart_house_sppr.domain import UNKNOWN
 from smart_house_sppr.rules import (
     RuleValidationError,
@@ -19,6 +20,11 @@ class RuleTests(unittest.TestCase):
         self.assertIn("defrule R07", rendered)
         self.assertIn("(and ", rendered)
         self.assertIn("(or ", rendered)
+
+    def test_rules_load_in_real_clipspy_environment(self):
+        result = run_clips(load_rules(), {"DeviceContext": {"device.mode": "normal", "device.capabilities": "eco"}})
+        self.assertIn("R07", {item.rule_id for item in result})
+        self.assertNotIn("R07", {item.rule_id for item in run_clips(load_rules(), {"DeviceContext": {"device.mode": "normal", "device.capabilities": "unsupported"}})})
 
     def test_unknown_never_matches(self):
         rule = next(r for r in load_rules() if r.id == "R07")

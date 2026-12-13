@@ -1,3 +1,4 @@
+import tempfile
 import unittest
 
 from fastapi.testclient import TestClient
@@ -8,6 +9,22 @@ from smart_house_sppr.api import create_app
 class ApiTests(unittest.TestCase):
     def setUp(self) -> None:
         self.client = TestClient(create_app())
+
+    def test_demo_home_is_seeded(self) -> None:
+        homes = self.client.get("/api/homes").json()["items"]
+        self.assertEqual(homes[0]["id"], "demo-home")
+        self.assertTrue(homes[0]["devices"])
+
+    def test_persisted_consultation_is_loaded(self) -> None:
+        with tempfile.NamedTemporaryFile(suffix=".sqlite") as database:
+            first = TestClient(create_app(database.name))
+            response = first.post("/api/consultations", json={
+                "home_id": "demo-home", "mode": "analysis",
+                "period": {"start": "2026-01-01", "end": "2026-01-02"}, "facts": {},
+            })
+            consultation_id = response.json()["consultationId"]
+            second = TestClient(create_app(database.name))
+            self.assertEqual(second.get(f"/api/consultations/{consultation_id}").status_code, 200)
 
     def test_profile_and_device_lifecycle(self) -> None:
         profile = self.client.post("/api/profiles", json={"name": "Кондиционер", "device_type": "air_conditioning"})

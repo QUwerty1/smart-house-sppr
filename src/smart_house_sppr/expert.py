@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from typing import Any
 from uuid import uuid4
 
+from .clips_runtime import ClipsUnavailableError, run_clips
 from .domain import (
     UNKNOWN,
     Device,
@@ -47,11 +48,28 @@ def measure_for(code: str) -> SavingMeasure:
                          _CAPABILITIES.get(code, ()), _CONFLICTS.get(code, MeasureConflictGroup.NONE))
 
 
-def run_consultation(rules: tuple[Rule, ...], facts: Mapping[Any, Any], devices: tuple[Device, ...] = ()) -> ConsultationResult:
-    """Evaluate rules once and create stable recommendations and trace records."""
-    matches = evaluate(rules, facts)
+def run_consultation(
+    rules: tuple[Rule, ...], facts: Mapping[Any, Any], devices: tuple[Device, ...] = (), *, engine: str = "auto"
+) -> ConsultationResult:
+    """Evaluate rules once and create stable recommendations and trace records.
+
+    ``auto`` uses the isolated CLIPS runtime when clipspy is installed and
+    falls back to the bounded Python evaluator for minimal installations.
+    """
+    if engine not in {"auto", "python", "clips"}:
+        raise ValueError("engine must be auto, python, or clips")
+    if engine == "python":
+        matches = evaluate(rules, facts)
+    else:
+        try:
+            matches = run_clips(rules, facts)
+        except ClipsUnavailableError:
+            if engine == "clips":
+                raise
+            matches = evaluate(rules, facts)
     device_ids = [d.id for d in devices] or [str(facts.get("device_id", "device-1"))]
     recommendations: list[Recommendation] = []
+    recommendation_indexes: dict[tuple[str, str], int] = {}
     trace: list[TraceRecord] = []
     for result in matches:
         produced: list[str] = []
@@ -59,16 +77,36 @@ def run_consultation(rules: tuple[Rule, ...], facts: Mapping[Any, Any], devices:
             payload = conclusion.payload
             if conclusion.type == "propose_measure" and payload.get("measure"):
                 code = str(payload["measure"])
-                rec_id = f"rec-{uuid4().hex}"
-                recommendations.append(Recommendation(rec_id, device_ids[0], measure_for(code), RecommendationStatus.CANDIDATE,
-                    (result.rule_id,), (f"step-{len(trace)+1}",), UNKNOWN, EstimateSource.UNKNOWN,
-                    payload.get("explanation", "Мера выведена из подтверждённых условий")))
+                key = (device_ids[0], code)
+                existing_index = recommendation_indexes.get(key)
+                if existing_index is None:
+                    rec_id = f"rec-{uuid4().hex}"
+                    recommendations.append(Recommendation(rec_id, device_ids[0], measure_for(code), RecommendationStatus.CANDIDATE,
+                        (result.rule_id,), (f"step-{len(trace)+1}",), UNKNOWN, EstimateSource.UNKNOWN,
+                        payload.get("explanation", "Мера выведена из подтверждённых условий")))
+                    recommendation_indexes[key] = len(recommendations) - 1
+                else:
+                    current = recommendations[existing_index]
+                    recommendations[existing_index] = Recommendation(
+                        current.id, current.device_id, current.measure, current.status,
+                        current.rule_ids + (result.rule_id,), current.trace_step_ids, current.saving_kwh,
+                        current.estimate_source, current.explanation,
+                    )
+                    rec_id = current.id
                 produced.append(rec_id)
             elif conclusion.type in {"derive_fact", "request_information", "report_anomaly", "select_strategy", "reject_measure"}:
                 produced.append(f"{conclusion.type}:{result.rule_id}")
         if produced:
             trace.append(TraceRecord(f"step-{len(trace)+1}", result.rule_id, 1, (f"facts:{result.rule_id}",), tuple(produced),
                 ",".join(c.type for c in result.conclusions), "Условия правила выполнены"))
+    recommendations = [
+        Recommendation(
+            item.id, item.device_id, item.measure, item.status, tuple(sorted(item.rule_ids)),
+            item.trace_step_ids, item.saving_kwh, item.estimate_source, item.explanation,
+            item.rejection_reason,
+        )
+        for item in recommendations
+    ]
     return ConsultationResult(tuple(recommendations), tuple(trace))
 
 __all__ = ["ConsultationResult", "measure_for", "run_consultation"]

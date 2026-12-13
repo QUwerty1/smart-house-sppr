@@ -1,0 +1,1247 @@
+{
+  "version": 1,
+  "rules": [
+    {
+      "id": "R01",
+      "revision": 1,
+      "category": "lighting",
+      "priority": 99,
+      "description": "light absent",
+      "conditions": {
+        "leaf": {
+          "fact_type": "RoomContext",
+          "field": "room.presence",
+          "operator": "eq",
+          "value": "absent"
+        }
+      },
+      "conclusions": [
+        {
+          "type": "propose_measure",
+          "measure": "lighting_auto_off"
+        }
+      ]
+    },
+    {
+      "id": "R02",
+      "revision": 1,
+      "category": "lighting",
+      "priority": 98,
+      "description": "daylight is sufficient",
+      "conditions": {
+        "leaf": {
+          "fact_type": "RoomContext",
+          "field": "room.illuminance_lux",
+          "operator": "gte",
+          "value": 300
+        }
+      },
+      "conclusions": [
+        {
+          "type": "propose_measure",
+          "measure": "lighting_daylight_sensor"
+        }
+      ]
+    },
+    {
+      "id": "R03",
+      "revision": 1,
+      "category": "lighting",
+      "priority": 97,
+      "description": "brightness is excessive",
+      "conditions": {
+        "leaf": {
+          "fact_type": "DeviceContext",
+          "field": "device.settings",
+          "operator": "eq",
+          "value": "overbright"
+        }
+      },
+      "conclusions": [
+        {
+          "type": "propose_measure",
+          "measure": "lighting_dim"
+        }
+      ]
+    },
+    {
+      "id": "R04",
+      "revision": 1,
+      "category": "lighting",
+      "priority": 96,
+      "description": "night short movement",
+      "conditions": {
+        "leaf": {
+          "fact_type": "HomeContext",
+          "field": "home.present",
+          "operator": "eq",
+          "value": "night"
+        }
+      },
+      "conclusions": [
+        {
+          "type": "propose_measure",
+          "measure": "lighting_night_mode"
+        }
+      ]
+    },
+    {
+      "id": "R05",
+      "revision": 1,
+      "category": "lighting",
+      "priority": 95,
+      "description": "scheduled without presence",
+      "conditions": {
+        "leaf": {
+          "fact_type": "DeviceContext",
+          "field": "device.mode",
+          "operator": "eq",
+          "value": "scheduled"
+        }
+      },
+      "conclusions": [
+        {
+          "type": "propose_measure",
+          "measure": "lighting_presence_schedule"
+        }
+      ]
+    },
+    {
+      "id": "R06",
+      "revision": 1,
+      "category": "lighting",
+      "priority": 94,
+      "description": "too many fixtures",
+      "conditions": {
+        "leaf": {
+          "fact_type": "DeviceContext",
+          "field": "device.settings",
+          "operator": "eq",
+          "value": "redundant"
+        }
+      },
+      "conclusions": [
+        {
+          "type": "propose_measure",
+          "measure": "lighting_reduce_fixtures"
+        }
+      ]
+    },
+    {
+      "id": "R07",
+      "revision": 1,
+      "category": "air_conditioning",
+      "priority": 93,
+      "description": "eco is comfortable",
+      "conditions": {
+        "all": [
+          {
+            "leaf": {
+              "fact_type": "DeviceContext",
+              "field": "device.mode",
+              "operator": "eq",
+              "value": "normal"
+            }
+          },
+          {
+            "leaf": {
+              "fact_type": "DeviceContext",
+              "field": "device.capabilities",
+              "operator": "eq",
+              "value": "eco"
+            }
+          }
+        ]
+      },
+      "conclusions": [
+        {
+          "type": "propose_measure",
+          "measure": "ac_eco"
+        }
+      ]
+    },
+    {
+      "id": "R08",
+      "revision": 1,
+      "category": "air_conditioning",
+      "priority": 92,
+      "description": "cooling setpoint too low",
+      "conditions": {
+        "leaf": {
+          "fact_type": "DeviceContext",
+          "field": "device.settings",
+          "operator": "eq",
+          "value": "too_cold_setpoint"
+        }
+      },
+      "conclusions": [
+        {
+          "type": "propose_measure",
+          "measure": "ac_raise_setpoint"
+        }
+      ]
+    },
+    {
+      "id": "R09",
+      "revision": 1,
+      "category": "air_conditioning",
+      "priority": 91,
+      "description": "cooling empty room",
+      "conditions": {
+        "leaf": {
+          "fact_type": "RoomContext",
+          "field": "room.presence",
+          "operator": "eq",
+          "value": "absent"
+        }
+      },
+      "conclusions": [
+        {
+          "type": "propose_measure",
+          "measure": "ac_away_mode"
+        }
+      ]
+    },
+    {
+      "id": "R10",
+      "revision": 1,
+      "category": "air_conditioning",
+      "priority": 90,
+      "description": "cooling with open window",
+      "conditions": {
+        "leaf": {
+          "fact_type": "RoomContext",
+          "field": "room.windows_open",
+          "operator": "eq",
+          "value": true
+        }
+      },
+      "conclusions": [
+        {
+          "type": "propose_measure",
+          "measure": "ac_close_window"
+        }
+      ]
+    },
+    {
+      "id": "R11",
+      "revision": 1,
+      "category": "air_conditioning",
+      "priority": 89,
+      "description": "starts too early",
+      "conditions": {
+        "leaf": {
+          "fact_type": "DeviceContext",
+          "field": "device.settings",
+          "operator": "eq",
+          "value": "early_start"
+        }
+      },
+      "conclusions": [
+        {
+          "type": "propose_measure",
+          "measure": "ac_adjust_schedule"
+        }
+      ]
+    },
+    {
+      "id": "R12",
+      "revision": 1,
+      "category": "air_conditioning",
+      "priority": 88,
+      "description": "day temperature at night",
+      "conditions": {
+        "leaf": {
+          "fact_type": "DeviceContext",
+          "field": "device.mode",
+          "operator": "eq",
+          "value": "night_day_temp"
+        }
+      },
+      "conclusions": [
+        {
+          "type": "propose_measure",
+          "measure": "ac_night_mode"
+        }
+      ]
+    },
+    {
+      "id": "R13",
+      "revision": 1,
+      "category": "air_conditioning",
+      "priority": 87,
+      "description": "high comparable consumption",
+      "conditions": {
+        "leaf": {
+          "fact_type": "EnergyObservation",
+          "field": "observation.source",
+          "operator": "eq",
+          "value": "comparable_high"
+        }
+      },
+      "conclusions": [
+        {
+          "type": "propose_measure",
+          "measure": "ac_diagnostics"
+        }
+      ]
+    },
+    {
+      "id": "R14",
+      "revision": 1,
+      "category": "heating",
+      "priority": 86,
+      "description": "temperature above preference",
+      "conditions": {
+        "leaf": {
+          "fact_type": "RoomContext",
+          "field": "room.temperature_c",
+          "operator": "gt",
+          "value": 24
+        }
+      },
+      "conclusions": [
+        {
+          "type": "propose_measure",
+          "measure": "heating_lower_setpoint"
+        }
+      ]
+    },
+    {
+      "id": "R15",
+      "revision": 1,
+      "category": "heating",
+      "priority": 85,
+      "description": "room unused long",
+      "conditions": {
+        "leaf": {
+          "fact_type": "RoomContext",
+          "field": "room.presence",
+          "operator": "eq",
+          "value": "absent_long"
+        }
+      },
+      "conclusions": [
+        {
+          "type": "propose_measure",
+          "measure": "heating_minimum_temperature"
+        }
+      ]
+    },
+    {
+      "id": "R16",
+      "revision": 1,
+      "category": "heating",
+      "priority": 84,
+      "description": "heater with open window",
+      "conditions": {
+        "leaf": {
+          "fact_type": "RoomContext",
+          "field": "room.windows_open",
+          "operator": "eq",
+          "value": true
+        }
+      },
+      "conclusions": [
+        {
+          "type": "propose_measure",
+          "measure": "heating_close_window"
+        }
+      ]
+    },
+    {
+      "id": "R17",
+      "revision": 1,
+      "category": "heating",
+      "priority": 83,
+      "description": "heating and cooling conflict",
+      "conditions": {
+        "leaf": {
+          "fact_type": "DeviceContext",
+          "field": "device.mode",
+          "operator": "eq",
+          "value": "heating_cooling_conflict"
+        }
+      },
+      "conclusions": [
+        {
+          "type": "propose_measure",
+          "measure": "heating_resolve_conflict"
+        }
+      ]
+    },
+    {
+      "id": "R18",
+      "revision": 1,
+      "category": "heating",
+      "priority": 82,
+      "description": "heating after target",
+      "conditions": {
+        "leaf": {
+          "fact_type": "DeviceContext",
+          "field": "device.settings",
+          "operator": "eq",
+          "value": "overshoot"
+        }
+      },
+      "conclusions": [
+        {
+          "type": "propose_measure",
+          "measure": "heating_thermostat"
+        }
+      ]
+    },
+    {
+      "id": "R19",
+      "revision": 1,
+      "category": "computers",
+      "priority": 81,
+      "description": "computer idle",
+      "conditions": {
+        "leaf": {
+          "fact_type": "DeviceContext",
+          "field": "device.mode",
+          "operator": "eq",
+          "value": "idle"
+        }
+      },
+      "conclusions": [
+        {
+          "type": "propose_measure",
+          "measure": "computer_sleep"
+        }
+      ]
+    },
+    {
+      "id": "R20",
+      "revision": 1,
+      "category": "computers",
+      "priority": 80,
+      "description": "monitor no activity",
+      "conditions": {
+        "leaf": {
+          "fact_type": "DeviceContext",
+          "field": "device.mode",
+          "operator": "eq",
+          "value": "inactive"
+        }
+      },
+      "conclusions": [
+        {
+          "type": "propose_measure",
+          "measure": "monitor_auto_off"
+        }
+      ]
+    },
+    {
+      "id": "R21",
+      "revision": 1,
+      "category": "computers",
+      "priority": 79,
+      "description": "high performance low load",
+      "conditions": {
+        "leaf": {
+          "fact_type": "DeviceContext",
+          "field": "device.mode",
+          "operator": "eq",
+          "value": "high_performance_low_load"
+        }
+      },
+      "conclusions": [
+        {
+          "type": "propose_measure",
+          "measure": "computer_power_saving"
+        }
+      ]
+    },
+    {
+      "id": "R22",
+      "revision": 1,
+      "category": "computers",
+      "priority": 78,
+      "description": "sleeping without remote access",
+      "conditions": {
+        "leaf": {
+          "fact_type": "DeviceContext",
+          "field": "device.mode",
+          "operator": "eq",
+          "value": "sleep_no_remote"
+        }
+      },
+      "conclusions": [
+        {
+          "type": "propose_measure",
+          "measure": "computer_shutdown"
+        }
+      ]
+    },
+    {
+      "id": "R23",
+      "revision": 1,
+      "category": "computers",
+      "priority": 77,
+      "description": "monitor too bright",
+      "conditions": {
+        "leaf": {
+          "fact_type": "DeviceContext",
+          "field": "device.settings",
+          "operator": "eq",
+          "value": "bright"
+        }
+      },
+      "conclusions": [
+        {
+          "type": "propose_measure",
+          "measure": "monitor_dim"
+        }
+      ]
+    },
+    {
+      "id": "R24",
+      "revision": 1,
+      "category": "media",
+      "priority": 76,
+      "description": "television without viewers",
+      "conditions": {
+        "any": [
+          {
+            "leaf": {
+              "fact_type": "RoomContext",
+              "field": "room.presence",
+              "operator": "eq",
+              "value": "absent"
+            }
+          },
+          {
+            "leaf": {
+              "fact_type": "DeviceContext",
+              "field": "device.settings",
+              "operator": "eq",
+              "value": "regular_without_viewers"
+            }
+          }
+        ]
+      },
+      "conclusions": [
+        {
+          "type": "propose_measure",
+          "measure": "tv_auto_off"
+        }
+      ]
+    },
+    {
+      "id": "R25",
+      "revision": 1,
+      "category": "media",
+      "priority": 75,
+      "description": "screen brightness excessive",
+      "conditions": {
+        "leaf": {
+          "fact_type": "DeviceContext",
+          "field": "device.settings",
+          "operator": "eq",
+          "value": "adaptive_brightness_needed"
+        }
+      },
+      "conclusions": [
+        {
+          "type": "propose_measure",
+          "measure": "tv_adaptive_brightness"
+        }
+      ]
+    },
+    {
+      "id": "R26",
+      "revision": 1,
+      "category": "media",
+      "priority": 74,
+      "description": "energy mode acceptable",
+      "conditions": {
+        "leaf": {
+          "fact_type": "DeviceContext",
+          "field": "device.mode",
+          "operator": "eq",
+          "value": "energy_quality_ok"
+        }
+      },
+      "conclusions": [
+        {
+          "type": "propose_measure",
+          "measure": "tv_energy_mode"
+        }
+      ]
+    },
+    {
+      "id": "R27",
+      "revision": 1,
+      "category": "media",
+      "priority": 73,
+      "description": "media standby",
+      "conditions": {
+        "leaf": {
+          "fact_type": "DeviceContext",
+          "field": "device.mode",
+          "operator": "eq",
+          "value": "standby"
+        }
+      },
+      "conclusions": [
+        {
+          "type": "propose_measure",
+          "measure": "media_standby_off"
+        }
+      ]
+    },
+    {
+      "id": "R28",
+      "revision": 1,
+      "category": "water_heating",
+      "priority": 72,
+      "description": "water demand absent",
+      "conditions": {
+        "leaf": {
+          "fact_type": "DeviceContext",
+          "field": "device.mode",
+          "operator": "eq",
+          "value": "holding_no_demand"
+        }
+      },
+      "conclusions": [
+        {
+          "type": "propose_measure",
+          "measure": "water_heater_schedule"
+        }
+      ]
+    },
+    {
+      "id": "R29",
+      "revision": 1,
+      "category": "water_heating",
+      "priority": 71,
+      "description": "stable routine eco",
+      "conditions": {
+        "leaf": {
+          "fact_type": "DeviceContext",
+          "field": "device.mode",
+          "operator": "eq",
+          "value": "stable_routine"
+        }
+      },
+      "conclusions": [
+        {
+          "type": "propose_measure",
+          "measure": "water_heater_adaptive_eco"
+        }
+      ]
+    },
+    {
+      "id": "R30",
+      "revision": 1,
+      "category": "water_heating",
+      "priority": 70,
+      "description": "heating too early",
+      "conditions": {
+        "leaf": {
+          "fact_type": "DeviceContext",
+          "field": "device.settings",
+          "operator": "eq",
+          "value": "early_water_heat"
+        }
+      },
+      "conclusions": [
+        {
+          "type": "propose_measure",
+          "measure": "water_heater_delay_start"
+        }
+      ]
+    },
+    {
+      "id": "R31",
+      "revision": 1,
+      "category": "water_heating",
+      "priority": 69,
+      "description": "consumption increased",
+      "conditions": {
+        "leaf": {
+          "fact_type": "EnergyObservation",
+          "field": "observation.source",
+          "operator": "eq",
+          "value": "water_anomaly"
+        }
+      },
+      "conclusions": [
+        {
+          "type": "propose_measure",
+          "measure": "water_heater_maintenance"
+        }
+      ]
+    },
+    {
+      "id": "R32",
+      "revision": 1,
+      "category": "water_heating",
+      "priority": 68,
+      "description": "boost without urgent demand",
+      "conditions": {
+        "leaf": {
+          "fact_type": "DeviceContext",
+          "field": "device.mode",
+          "operator": "eq",
+          "value": "boost_no_urgent"
+        }
+      },
+      "conclusions": [
+        {
+          "type": "propose_measure",
+          "measure": "water_heater_normal_mode"
+        }
+      ]
+    },
+    {
+      "id": "R33",
+      "revision": 1,
+      "category": "appliances",
+      "priority": 67,
+      "description": "washing eco suitable",
+      "conditions": {
+        "leaf": {
+          "fact_type": "DeviceContext",
+          "field": "device.mode",
+          "operator": "eq",
+          "value": "washing_eco_suitable"
+        }
+      },
+      "conclusions": [
+        {
+          "type": "propose_measure",
+          "measure": "washing_eco"
+        }
+      ]
+    },
+    {
+      "id": "R34",
+      "revision": 1,
+      "category": "appliances",
+      "priority": 66,
+      "description": "washing partial loads",
+      "conditions": {
+        "leaf": {
+          "fact_type": "DeviceContext",
+          "field": "device.settings",
+          "operator": "eq",
+          "value": "washing_partial"
+        }
+      },
+      "conclusions": [
+        {
+          "type": "propose_measure",
+          "measure": "washing_combine_loads"
+        }
+      ]
+    },
+    {
+      "id": "R35",
+      "revision": 1,
+      "category": "appliances",
+      "priority": 65,
+      "description": "dishwasher eco suitable",
+      "conditions": {
+        "leaf": {
+          "fact_type": "DeviceContext",
+          "field": "device.mode",
+          "operator": "eq",
+          "value": "dishwasher_eco_suitable"
+        }
+      },
+      "conclusions": [
+        {
+          "type": "propose_measure",
+          "measure": "dishwasher_eco"
+        }
+      ]
+    },
+    {
+      "id": "R36",
+      "revision": 1,
+      "category": "appliances",
+      "priority": 64,
+      "description": "vacuum too frequent",
+      "conditions": {
+        "leaf": {
+          "fact_type": "DeviceContext",
+          "field": "device.settings",
+          "operator": "eq",
+          "value": "vacuum_excessive"
+        }
+      },
+      "conclusions": [
+        {
+          "type": "propose_measure",
+          "measure": "vacuum_adjust_schedule"
+        }
+      ]
+    },
+    {
+      "id": "R37",
+      "revision": 1,
+      "category": "appliances",
+      "priority": 63,
+      "description": "refrigerator anomaly",
+      "conditions": {
+        "leaf": {
+          "fact_type": "EnergyObservation",
+          "field": "observation.source",
+          "operator": "eq",
+          "value": "refrigerator_anomaly"
+        }
+      },
+      "conclusions": [
+        {
+          "type": "report_anomaly",
+          "code": "refrigerator_diagnostics"
+        }
+      ]
+    },
+    {
+      "id": "R38",
+      "revision": 1,
+      "category": "constraint",
+      "priority": 62,
+      "description": "critical function",
+      "conditions": {
+        "leaf": {
+          "fact_type": "DeviceContext",
+          "field": "device.settings",
+          "operator": "eq",
+          "value": "critical"
+        }
+      },
+      "conclusions": [
+        {
+          "type": "reject_measure",
+          "measure": "protect_critical_function"
+        }
+      ]
+    },
+    {
+      "id": "R39",
+      "revision": 1,
+      "category": "constraint",
+      "priority": 61,
+      "description": "function unsupported",
+      "conditions": {
+        "leaf": {
+          "fact_type": "DeviceContext",
+          "field": "device.capabilities",
+          "operator": "eq",
+          "value": "unsupported_needed"
+        }
+      },
+      "conclusions": [
+        {
+          "type": "propose_measure",
+          "measure": "exclude_unsupported_measure"
+        }
+      ]
+    },
+    {
+      "id": "R40",
+      "revision": 1,
+      "category": "constraint",
+      "priority": 60,
+      "description": "capability unknown",
+      "conditions": {
+        "leaf": {
+          "fact_type": "DeviceContext",
+          "field": "device.capabilities",
+          "operator": "eq",
+          "value": "unknown"
+        }
+      },
+      "conclusions": [
+        {
+          "type": "request_information",
+          "field": "device.capabilities"
+        }
+      ]
+    },
+    {
+      "id": "R41",
+      "revision": 1,
+      "category": "constraint",
+      "priority": 59,
+      "description": "incompatible recommendations",
+      "conditions": {
+        "leaf": {
+          "fact_type": "DeviceContext",
+          "field": "device.settings",
+          "operator": "eq",
+          "value": "conflict"
+        }
+      },
+      "conclusions": [
+        {
+          "type": "propose_measure",
+          "measure": "alternative_measure"
+        }
+      ]
+    },
+    {
+      "id": "R42",
+      "revision": 1,
+      "category": "constraint",
+      "priority": 58,
+      "description": "comfort violation",
+      "conditions": {
+        "leaf": {
+          "fact_type": "Preference",
+          "field": "preference.comfort",
+          "operator": "eq",
+          "value": "violated"
+        }
+      },
+      "conclusions": [
+        {
+          "type": "propose_measure",
+          "measure": "exclude_comfort_violation"
+        }
+      ]
+    },
+    {
+      "id": "R43",
+      "revision": 1,
+      "category": "constraint",
+      "priority": 57,
+      "description": "no remote control",
+      "conditions": {
+        "leaf": {
+          "fact_type": "DeviceContext",
+          "field": "device.available",
+          "operator": "eq",
+          "value": "local_only"
+        }
+      },
+      "conclusions": [
+        {
+          "type": "propose_measure",
+          "measure": "manual_measure"
+        }
+      ]
+    },
+    {
+      "id": "R44",
+      "revision": 1,
+      "category": "constraint",
+      "priority": 56,
+      "description": "saving insufficient data",
+      "conditions": {
+        "leaf": {
+          "fact_type": "EnergyObservation",
+          "field": "observation.source",
+          "operator": "eq",
+          "value": "unknown"
+        }
+      },
+      "conclusions": [
+        {
+          "type": "request_information",
+          "field": "observation.source"
+        }
+      ]
+    },
+    {
+      "id": "R45",
+      "revision": 1,
+      "category": "constraint",
+      "priority": 55,
+      "description": "already recommended mode",
+      "conditions": {
+        "leaf": {
+          "fact_type": "DeviceContext",
+          "field": "device.mode",
+          "operator": "eq",
+          "value": "recommended"
+        }
+      },
+      "conclusions": [
+        {
+          "type": "propose_measure",
+          "measure": "exclude_unsupported_measure"
+        }
+      ]
+    },
+    {
+      "id": "R46",
+      "revision": 1,
+      "category": "strategy",
+      "priority": 54,
+      "description": "analysis requested",
+      "conditions": {
+        "leaf": {
+          "fact_type": "Strategy",
+          "field": "strategy.mode",
+          "operator": "eq",
+          "value": "analysis"
+        }
+      },
+      "conclusions": [
+        {
+          "type": "select_strategy",
+          "strategy": "analysis_plan"
+        }
+      ]
+    },
+    {
+      "id": "R47",
+      "revision": 1,
+      "category": "strategy",
+      "priority": 53,
+      "description": "comfort requested",
+      "conditions": {
+        "leaf": {
+          "fact_type": "Strategy",
+          "field": "strategy.comfort",
+          "operator": "eq",
+          "value": "preserve"
+        }
+      },
+      "conclusions": [
+        {
+          "type": "select_strategy",
+          "strategy": "comfort_plan"
+        }
+      ]
+    },
+    {
+      "id": "R48",
+      "revision": 1,
+      "category": "strategy",
+      "priority": 52,
+      "description": "maximum saving",
+      "conditions": {
+        "leaf": {
+          "fact_type": "Strategy",
+          "field": "strategy.mode",
+          "operator": "eq",
+          "value": "maximum_saving"
+        }
+      },
+      "conclusions": [
+        {
+          "type": "select_strategy",
+          "strategy": "maximum_saving_plan"
+        }
+      ]
+    },
+    {
+      "id": "R49",
+      "revision": 1,
+      "category": "strategy",
+      "priority": 51,
+      "description": "target requested",
+      "conditions": {
+        "leaf": {
+          "fact_type": "Strategy",
+          "field": "strategy.target_kwh",
+          "operator": "gt",
+          "value": 0
+        }
+      },
+      "conclusions": [
+        {
+          "type": "select_strategy",
+          "strategy": "target_plan"
+        }
+      ]
+    },
+    {
+      "id": "R50",
+      "revision": 1,
+      "category": "strategy",
+      "priority": 50,
+      "description": "target unreachable",
+      "conditions": {
+        "leaf": {
+          "fact_type": "Strategy",
+          "field": "strategy.mode",
+          "operator": "eq",
+          "value": "unreachable"
+        }
+      },
+      "conclusions": [
+        {
+          "type": "select_strategy",
+          "strategy": "maximum_reachable_plan"
+        }
+      ]
+    },
+    {
+      "id": "R51",
+      "revision": 1,
+      "category": "lighting",
+      "priority": 49,
+      "description": "motion sensor useful",
+      "conditions": {
+        "leaf": {
+          "fact_type": "DeviceContext",
+          "field": "device.settings",
+          "operator": "eq",
+          "value": "motion_sensor_available"
+        }
+      },
+      "conclusions": [
+        {
+          "type": "propose_measure",
+          "measure": "lighting_motion_sensor"
+        }
+      ]
+    },
+    {
+      "id": "R52",
+      "revision": 1,
+      "category": "air_conditioning",
+      "priority": 48,
+      "description": "filter service due",
+      "conditions": {
+        "leaf": {
+          "fact_type": "DeviceContext",
+          "field": "device.settings",
+          "operator": "eq",
+          "value": "filter_due"
+        }
+      },
+      "conclusions": [
+        {
+          "type": "propose_measure",
+          "measure": "ac_filter_maintenance"
+        }
+      ]
+    },
+    {
+      "id": "R53",
+      "revision": 1,
+      "category": "heating",
+      "priority": 47,
+      "description": "heating schedule useful",
+      "conditions": {
+        "leaf": {
+          "fact_type": "DeviceContext",
+          "field": "device.settings",
+          "operator": "eq",
+          "value": "heating_schedule_needed"
+        }
+      },
+      "conclusions": [
+        {
+          "type": "propose_measure",
+          "measure": "heating_schedule"
+        }
+      ]
+    },
+    {
+      "id": "R54",
+      "revision": 1,
+      "category": "computers",
+      "priority": 46,
+      "description": "screen can turn off",
+      "conditions": {
+        "leaf": {
+          "fact_type": "DeviceContext",
+          "field": "device.settings",
+          "operator": "eq",
+          "value": "screen_off_available"
+        }
+      },
+      "conclusions": [
+        {
+          "type": "propose_measure",
+          "measure": "computer_screen_off"
+        }
+      ]
+    },
+    {
+      "id": "R55",
+      "revision": 1,
+      "category": "media",
+      "priority": 45,
+      "description": "power strip controllable",
+      "conditions": {
+        "leaf": {
+          "fact_type": "DeviceContext",
+          "field": "device.settings",
+          "operator": "eq",
+          "value": "power_strip_available"
+        }
+      },
+      "conclusions": [
+        {
+          "type": "propose_measure",
+          "measure": "media_power_strip"
+        }
+      ]
+    },
+    {
+      "id": "R56",
+      "revision": 1,
+      "category": "water_heating",
+      "priority": 44,
+      "description": "temperature can be reduced",
+      "conditions": {
+        "leaf": {
+          "fact_type": "DeviceContext",
+          "field": "device.settings",
+          "operator": "eq",
+          "value": "safe_lower_temperature"
+        }
+      },
+      "conclusions": [
+        {
+          "type": "propose_measure",
+          "measure": "water_heater_temperature"
+        }
+      ]
+    },
+    {
+      "id": "R57",
+      "revision": 1,
+      "category": "appliances",
+      "priority": 43,
+      "description": "delay start available",
+      "conditions": {
+        "leaf": {
+          "fact_type": "DeviceContext",
+          "field": "device.settings",
+          "operator": "eq",
+          "value": "delay_start_available"
+        }
+      },
+      "conclusions": [
+        {
+          "type": "propose_measure",
+          "measure": "appliance_delay_start"
+        }
+      ]
+    },
+    {
+      "id": "R58",
+      "revision": 1,
+      "category": "appliances",
+      "priority": 42,
+      "description": "refrigerator seal check",
+      "conditions": {
+        "leaf": {
+          "fact_type": "DeviceContext",
+          "field": "device.settings",
+          "operator": "eq",
+          "value": "seal_check_needed"
+        }
+      },
+      "conclusions": [
+        {
+          "type": "propose_measure",
+          "measure": "refrigerator_seal_check"
+        }
+      ]
+    }
+  ]
+}

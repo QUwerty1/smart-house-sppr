@@ -1,8 +1,7 @@
-"""Pure-Python consultation service built on the closed rule DSL.
+"""Consultation service built on the trusted native CLIPS rule runtime.
 
-The service deliberately keeps rule evaluation and result conversion free of HTTP,
-ORM, and CLIPS objects.  A CLIPS adapter can replace ``evaluate`` later without
-changing its public result contract.
+CLIPS objects are confined to ``clips_runtime``; this module only handles
+value-only evaluation DTOs, recommendations, and explanations.
 """
 from __future__ import annotations
 
@@ -11,7 +10,7 @@ from dataclasses import dataclass
 from typing import Any
 from uuid import uuid4
 
-from .clips_runtime import ClipsUnavailableError, run_clips
+from .clips_runtime import run_clips
 from .domain import (
     UNKNOWN,
     Device,
@@ -22,7 +21,6 @@ from .domain import (
     SavingMeasure,
     TraceRecord,
 )
-from .rules import Rule, evaluate
 
 _MEASURE_NAMES = {
     "ac_eco": "Включить режим ECO", "ac_raise_setpoint": "Повысить температуру охлаждения",
@@ -49,24 +47,10 @@ def measure_for(code: str) -> SavingMeasure:
 
 
 def run_consultation(
-    rules: tuple[Rule, ...], facts: Mapping[Any, Any], devices: tuple[Device, ...] = (), *, engine: str = "auto"
+    facts: Mapping[Any, Any], devices: tuple[Device, ...] = ()
 ) -> ConsultationResult:
-    """Evaluate rules once and create stable recommendations and trace records.
-
-    ``auto`` uses the isolated CLIPS runtime when clipspy is installed and
-    falls back to the bounded Python evaluator for minimal installations.
-    """
-    if engine not in {"auto", "python", "clips"}:
-        raise ValueError("engine must be auto, python, or clips")
-    if engine == "python":
-        matches = evaluate(rules, facts)
-    else:
-        try:
-            matches = run_clips(rules, facts)
-        except ClipsUnavailableError:
-            if engine == "clips":
-                raise
-            matches = evaluate(rules, facts)
+    """Run the trusted CLIPS rules and build a value-only consultation result."""
+    matches = run_clips(facts)
     device_ids = [d.id for d in devices] or [str(facts.get("device_id", "device-1"))]
     recommendations: list[Recommendation] = []
     recommendation_indexes: dict[tuple[str, str], int] = {}
@@ -97,7 +81,7 @@ def run_consultation(
             elif conclusion.type in {"derive_fact", "request_information", "report_anomaly", "select_strategy", "reject_measure"}:
                 produced.append(f"{conclusion.type}:{result.rule_id}")
         if produced:
-            trace.append(TraceRecord(f"step-{len(trace)+1}", result.rule_id, 1, (f"facts:{result.rule_id}",), tuple(produced),
+            trace.append(TraceRecord(f"step-{len(trace)+1}", result.rule_id, 1, result.matched_facts, tuple(produced),
                 ",".join(c.type for c in result.conclusions), "Условия правила выполнены"))
     recommendations = [
         Recommendation(

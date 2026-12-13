@@ -459,14 +459,12 @@ name = "smart-house-sppr"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [
+    { name = "clipspy" },
     { name = "fastapi" },
     { name = "pydantic" },
 ]
 
 [package.optional-dependencies]
-clips = [
-    { name = "clipspy" },
-]
 dev = [
     { name = "httpx" },
     { name = "pytest" },
@@ -479,14 +477,14 @@ persistence = [
 [package.metadata]
 requires-dist = [
     { name = "alembic", marker = "extra == 'persistence'", specifier = ">=1.13,<2.0" },
-    { name = "clipspy", marker = "extra == 'clips'", specifier = ">=1.0.4" },
+    { name = "clipspy", specifier = ">=1.0.4" },
     { name = "fastapi", specifier = ">=0.115,<1.0" },
     { name = "httpx", marker = "extra == 'dev'", specifier = ">=0.27,<1.0" },
     { name = "pydantic", specifier = ">=2.8,<3.0" },
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=8.0,<9.0" },
     { name = "sqlalchemy", marker = "extra == 'persistence'", specifier = ">=2.0,<3.0" },
 ]
-provides-extras = ["dev", "persistence", "clips"]
+provides-extras = ["dev", "persistence"]
 
 [[package]]
 name = "sqlalchemy"

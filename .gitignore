@@ -1,2 +1,5 @@
 **/docs
+!docs/
+docs/*
+!docs/SIMPLIFICATION_PLAN.md
 **/*.pyc

@@ -2,12 +2,12 @@
 import { computed, onMounted, ref } from 'vue'
 import InferenceTrace from './components/InferenceTrace.vue'
 import RecommendationCard from './components/RecommendationCard.vue'
-import RuleEditor from './components/RuleEditor.vue'
+
 import { api, type Consultation, type Home } from './services/api'
 
-const activeView = ref<'overview' | 'home' | 'consultation' | 'history' | 'knowledge'>('overview')
+const activeView = ref<'overview' | 'home' | 'consultation' | 'history'>('overview')
 const homes = ref<Home[]>([])
-const rules = ref<Array<Record<string, unknown>>>([])
+
 const consultations = ref<Consultation[]>([])
 const selectedHome = ref<Home | null>(null)
 const mode = ref('analysis')
@@ -21,9 +21,8 @@ const activeRecommendations = computed(() => current.value?.recommendations ?? [
 
 async function load() {
   try {
-    const [homeResponse, ruleResponse, consultationResponse] = await Promise.all([api.homes(), api.rules(), api.consultations()])
+    const [homeResponse, consultationResponse] = await Promise.all([api.homes(), api.consultations()])
     homes.value = homeResponse.items
-    rules.value = ruleResponse.items
     consultations.value = consultationResponse.items
     selectedHome.value = selectedHome.value ?? homes.value[0] ?? null
   } catch (cause) { error.value = cause instanceof Error ? cause.message : 'Не удалось загрузить данные' }
@@ -39,15 +38,6 @@ async function runConsultation() {
   finally { loading.value = false }
 }
 
-async function publish() {
-  try { const result = await api.publish(); notice.value = `Опубликована версия ${result.version}`; await load() }
-  catch (cause) { error.value = cause instanceof Error ? cause.message : 'Публикация не выполнена' }
-}
-
-async function addRule(rule: Record<string, unknown>) {
-  try { await api.addRule(rule); notice.value = `Правило ${String(rule.id)} добавлено в черновик`; await load() }
-  catch (cause) { error.value = cause instanceof Error ? cause.message : 'Правило не добавлено' }
-}
 
 onMounted(load)
 </script>
@@ -61,13 +51,13 @@ onMounted(load)
         <button :class="{ active: activeView === 'home' }" @click="activeView = 'home'">⌂ <span>Мой дом</span></button>
         <button :class="{ active: activeView === 'consultation' }" @click="activeView = 'consultation'">✦ <span>Энергосбережение</span></button>
         <button :class="{ active: activeView === 'history' }" @click="activeView = 'history'">◷ <span>История</span></button>
-        <button :class="{ active: activeView === 'knowledge' }" @click="activeView = 'knowledge'">▤ <span>База знаний</span></button>
+
       </nav>
       <div class="sidebar-footer"><span class="online-dot" /> API подключён<br /><small>ruleset v{{ current?.rulesetVersion ?? 1 }}</small></div>
     </aside>
 
     <main class="main-content">
-      <header class="topbar"><div><span class="eyebrow">Центр управления</span><h1>{{ activeView === 'knowledge' ? 'База знаний' : activeView === 'home' ? 'Мой дом' : activeView === 'history' ? 'История консультаций' : 'Энергия под контролем' }}</h1></div><div class="topbar-actions"><span class="avatar">АИ</span></div></header>
+      <header class="topbar"><div><span class="eyebrow">Центр управления</span><h1>{{ activeView === 'home' ? 'Мой дом' : activeView === 'history' ? 'История консультаций' : 'Энергия под контролем' }}</h1></div><div class="topbar-actions"><span class="avatar">АИ</span></div></header>
       <div v-if="error" class="alert error">{{ error }}</div><div v-if="notice" class="alert success">{{ notice }}</div>
 
       <section v-if="activeView === 'overview'" class="view-grid">
@@ -82,7 +72,7 @@ onMounted(load)
 
       <section v-else-if="activeView === 'history'" class="section-card page-card"><div class="section-title"><div><span class="eyebrow">Архив</span><h2>История консультаций</h2></div></div><div v-if="consultations.length" class="history-list"><div v-for="item in consultations" :key="item.consultationId" class="history-row"><span class="mini-icon">✦</span><div><strong>{{ modeLabels[item.mode] ?? item.mode }}</strong><small>{{ item.consultationId }} · ruleset v{{ item.rulesetVersion }}</small></div><span>{{ item.recommendations.length }} мер</span><button class="text-button" @click="current = item; activeView = 'consultation'">Открыть →</button></div></div><div v-else class="empty-state">История появится после первой консультации.</div></section>
 
-      <section v-else class="section-card page-card"><div class="section-title"><div><span class="eyebrow">Версионируемые знания</span><h2>Правила эксперта</h2><p class="muted">{{ rules.length }} активных продукций · безопасный JSON DSL</p></div><button class="button" @click="publish">Опубликовать</button></div><RuleEditor :rules="rules" @publish="publish" @create="addRule" /></section>
+
     </main>
   </div>
 </template>

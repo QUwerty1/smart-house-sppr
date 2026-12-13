@@ -42,13 +42,11 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 export const api = {
   homes: () => request<{ items: Home[] }>('/homes'),
   createHome: (name: string) => request<Home>('/homes', { method: 'POST', body: JSON.stringify({ name }) }),
-  rules: () => request<{ items: Array<Record<string, unknown>>; rulesetVersion: number }>('/rules'),
-  rulesets: () => request<{ items: Array<{ version: number; count: number }> }>('/rulesets'),
+
   consultations: () => request<{ items: Consultation[] }>('/consultations'),
   consult: (homeId: string, mode: string, facts: Record<string, unknown>) => request<Consultation>('/consultations', {
     method: 'POST',
-    body: JSON.stringify({ home_id: homeId, mode, period: { start: new Date().toISOString().slice(0, 10), end: new Date().toISOString().slice(0, 10) }, facts }),
+    body: JSON.stringify({ home_id: homeId, mode, period: { start: new Date().toISOString().slice(0, 10), end: new Date(Date.now() + 86400000).toISOString().slice(0, 10) }, facts }),
   }),
-  publish: () => request<{ version: number; count: number }>("/rulesets/publish", { method: "POST" }),
-  addRule: (rule: Record<string, unknown>) => request<Record<string, unknown>>("/rules", { method: "POST", body: JSON.stringify(rule) }),
+
 }

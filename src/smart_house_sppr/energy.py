@@ -215,7 +215,3 @@ def optimize(
     if mode == "target" and chosen.target_status is TargetStatus.UNREACHABLE and any(p.target_status is TargetStatus.NOT_CONFIRMED for p in plans):
         chosen = EnergyPlan(chosen.recommendations, chosen.saving_kwh, chosen.comfort_cost, TargetStatus.NOT_CONFIRMED, ("some_candidate_savings_unknown",))
     return OptimizationResult(chosen, tuple(plans if mode == "analysis" else plans[1:]), tuple(rejected))
-
-
-optimize_plan = optimize
-calculate_energy = energy_from_power

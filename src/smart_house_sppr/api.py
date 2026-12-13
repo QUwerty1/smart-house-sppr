@@ -1,8 +1,8 @@
 """FastAPI adapter for the runnable in-memory vertical slice.
 
 The storage boundary is deliberately small so it can be replaced by SQLAlchemy
-without changing the domain and expert services.  Rules are kept as a draft
-catalogue, while :class:`RulesetProvider` owns the immutable active snapshots.
+without changing the domain and expert services.  The trusted CLIPS knowledge
+base is static; this API exposes consultations, homes, devices, and history.
 """
 
 import os
@@ -10,43 +10,20 @@ from datetime import date
 from typing import Any
 from uuid import uuid4
 
+from .clips_runtime import ClipsInferenceLimitError, ClipsUnavailableError
 from .domain import (
     UNKNOWN,
     Device,
     DeviceCapability,
     DeviceProfile,
     DeviceType,
-    FactType,
     SupportStatus,
 )
 from .energy import optimize
 from .persistence import ConsultationRepository
-from .rules import (
-    CONCLUSION_TYPES,
-    MEASURES,
-    Rule,
-    RuleValidationError,
-    evaluate,
-    load_rules,
-    validate,
-)
-from .ruleset import RulesetProvider
 
+_RULESET_VERSION = 1
 
-def _rule_raw(rule: Rule) -> dict[str, Any]:
-    return {
-        "id": rule.id,
-        "revision": rule.revision,
-        "category": rule.category,
-        "priority": rule.priority,
-        "description": rule.description,
-        "conditions": rule.conditions,
-        "conclusions": [{"type": conclusion.type, **dict(conclusion.payload)} for conclusion in rule.conclusions],
-    }
-
-
-def _rule_json(rule: Rule, status: str = "draft") -> dict[str, Any]:
-    return {**_rule_raw(rule), "status": status}
 
 
 def create_app(database_path: str | None = None):
@@ -57,14 +34,6 @@ def create_app(database_path: str | None = None):
     except ImportError as exc:  # pragma: no cover - environment dependent
         raise RuntimeError("Install FastAPI and Pydantic to run the HTTP API") from exc
 
-    class RuleInput(BaseModel):
-        id: str = Field(pattern=r"^R\d{2,3}$")
-        revision: int = Field(ge=1)
-        category: str
-        priority: int
-        description: str
-        conditions: dict[str, Any]
-        conclusions: list[dict[str, Any]]
 
     class ConsultationInput(BaseModel):
         home_id: str
@@ -87,8 +56,6 @@ def create_app(database_path: str | None = None):
         allow_methods=["*"],
         allow_headers=["*"],
     )
-    initial_rules = list(load_rules())
-    provider = RulesetProvider(initial_rules)
     configured_database = database_path or os.getenv("SPPR_DATABASE")
     repository = ConsultationRepository(configured_database) if configured_database is not None else None
     demo_home = {
@@ -100,27 +67,9 @@ def create_app(database_path: str | None = None):
     store: dict[str, Any] = {
         "homes": {demo_home["id"]: demo_home},
         "profiles": {},
-        "rules": {rule.id: {"rule": rule, "status": "active"} for rule in initial_rules},
         "consultations": {item["consultationId"]: item for item in repository.all()} if repository else {},
     }
 
-    def current_rules() -> tuple[Rule, ...]:
-        return tuple(item["rule"] for item in store["rules"].values() if item["status"] != "disabled")
-
-    def find_rule(rule_id: str) -> dict[str, Any]:
-        item = store["rules"].get(rule_id)
-        if item is None:
-            raise HTTPException(404, detail="rule not found")
-        return item
-
-    @app.get("/api/knowledge/schema")
-    def knowledge_schema():
-        return {
-            "factTypes": [item.value for item in FactType],
-            "operators": ["eq", "neq", "gt", "gte", "lt", "lte", "in"],
-            "conclusionTypes": sorted(CONCLUSION_TYPES),
-            "measures": sorted(MEASURES),
-        }
 
     @app.get("/api/profiles")
     def profiles():
@@ -143,69 +92,6 @@ def create_app(database_path: str | None = None):
         store["profiles"][profile_id] = item
         return item
 
-    @app.get("/api/rules")
-    def rules():
-        return {"items": [_rule_json(item["rule"], item["status"]) for item in store["rules"].values()],
-                "rulesetVersion": provider.active().version}
-
-    @app.post("/api/rules/validate")
-    def validate_rules(payload: Any):
-        try:
-            parsed = validate(payload)
-        except RuleValidationError as exc:
-            raise HTTPException(422, detail=str(exc)) from exc
-        return {"valid": True, "count": len(parsed), "ids": [rule.id for rule in parsed]}
-
-    @app.post("/api/rules")
-    def add_rule(rule: RuleInput):
-        try:
-            parsed = validate([rule.model_dump()])
-        except RuleValidationError as exc:
-            raise HTTPException(422, detail=str(exc)) from exc
-        if parsed[0].id in store["rules"]:
-            raise HTTPException(409, detail="rule already exists")
-        store["rules"][parsed[0].id] = {"rule": parsed[0], "status": "draft"}
-        return _rule_json(parsed[0], "draft")
-
-    @app.put("/api/rules/{rule_id}")
-    def update_rule(rule_id: str, rule: RuleInput):
-        find_rule(rule_id)
-        if rule.id != rule_id:
-            raise HTTPException(422, detail="path rule id must match payload id")
-        try:
-            parsed = validate([rule.model_dump()])[0]
-        except RuleValidationError as exc:
-            raise HTTPException(422, detail=str(exc)) from exc
-        status = store["rules"][rule_id]["status"]
-        store["rules"][rule_id] = {"rule": parsed, "status": status if status != "active" else "draft"}
-        return _rule_json(parsed, store["rules"][rule_id]["status"])
-
-    @app.patch("/api/rules/{rule_id}/status")
-    def update_rule_status(rule_id: str, payload: dict[str, Any]):
-        item = find_rule(rule_id)
-        status = payload.get("status")
-        if status not in {"draft", "active", "disabled"}:
-            raise HTTPException(422, detail="status must be draft, active, or disabled")
-        item["status"] = status
-        return _rule_json(item["rule"], status)
-
-    @app.post("/api/rules/test")
-    def test_rules(payload: dict[str, Any]):
-        rule_ids = payload.get("ruleIds")
-        selected = current_rules() if rule_ids is None else tuple(find_rule(rule_id)["rule"] for rule_id in rule_ids)
-        return {"matches": [result.rule_id for result in evaluate(selected, payload.get("facts", {}))]}
-
-    @app.post("/api/rulesets/publish")
-    def publish():
-        try:
-            snapshot = provider.publish([_rule_raw(rule) for rule in current_rules()])
-        except (RuleValidationError, ValueError) as exc:
-            raise HTTPException(422, detail=str(exc)) from exc
-        return {"version": snapshot.version, "status": "published", "count": len(snapshot.rules)}
-
-    @app.get("/api/rulesets")
-    def rulesets():
-        return {"items": [{"version": snapshot.version, "count": len(snapshot.rules)} for snapshot in provider.history()]}
 
     @app.get("/api/homes")
     def homes():
@@ -288,8 +174,12 @@ def create_app(database_path: str | None = None):
         if request.mode not in {"analysis", "balanced", "target"}:
             raise HTTPException(422, detail="mode must be analysis, balanced, or target")
         get_home(request.home_id)
-        snapshot = provider.active()
-        result = run_consultation(snapshot.rules, request.facts, engine="auto")
+        try:
+            result = run_consultation(request.facts)
+        except ClipsUnavailableError as exc:
+            raise HTTPException(503, detail="CLIPS runtime is unavailable") from exc
+        except ClipsInferenceLimitError as exc:
+            raise HTTPException(422, detail=str(exc)) from exc
         synthetic_devices: dict[str, Device] = {}
         for recommendation in result.recommendations:
             code = recommendation.device_id
@@ -310,7 +200,7 @@ def create_app(database_path: str | None = None):
         consultation_id = f"consult-{uuid4().hex}"
         response = {
             "consultationId": consultation_id,
-            "rulesetVersion": snapshot.version,
+            "rulesetVersion": _RULESET_VERSION,
             "status": result.status,
             "mode": request.mode,
             "inputSnapshot": {"homeId": request.home_id, "mode": request.mode, "period": request.period,
@@ -334,7 +224,7 @@ def create_app(database_path: str | None = None):
         }
         store["consultations"][consultation_id] = response
         if repository:
-            repository.save(consultation_id, snapshot.version, response["inputSnapshot"], response)
+            repository.save(consultation_id, _RULESET_VERSION, response["inputSnapshot"], response)
         return response
 
     @app.get("/api/consultations")

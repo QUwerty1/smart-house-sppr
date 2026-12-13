@@ -10,6 +10,7 @@ requires-python = ">=3.14"
 dependencies = [
     "fastapi>=0.115,<1.0",
     "pydantic>=2.8,<3.0",
+    "clipspy>=1.0.4",
 ]
 
 [project.optional-dependencies]
@@ -20,9 +21,6 @@ dev = [
 persistence = [
     "sqlalchemy>=2.0,<3.0",
     "alembic>=1.13,<2.0",
-]
-clips = [
-    "clipspy>=1.0.4",
 ]
 
 [project.scripts]

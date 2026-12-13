@@ -31,12 +31,14 @@ npm run dev
 ## Состав MVP
 
 - `domain.py` — типизированные доменные модели и явный `UNKNOWN`;
-- `rules.py` — закрытый JSON DSL, трёхзначная семантика и безопасный рендеринг CLIPS;
-- `data/initial_rules.json` — 58 валидируемых правил R01–R58;
+- `inference.py` — value DTO результатов CLIPS-вывода;
+- `data/initial_rules.json` — документационное описание 58 правил R01–R58;
+- `data/rules.clp` — исполняемая доверенная база CLIPS;
+- `clips_runtime.py` — изолированный `clipspy` runtime и преобразование результатов в DTO;
 - `expert.py` — консультация и inference trace без утечки объектов CLIPS;
 - `energy.py` — расчёт `E = P × t / 1000`, ограничения и bounded optimizer;
-- `ruleset.py` — атомарная публикация версий знаний;
-- `api.py` — FastAPI-адаптер с seed-домом, optimizer flow и SQLite snapshot storage;
-- `frontend/` — Vue 3 + TypeScript + Vite интерфейс консультаций, дома, истории и базы знаний.
 
-`clipspy` подключается через extra `clips` и проверен на Python 3.14 (`clipspy 1.0.6`). Для сохранения консультаций задайте `SPPR_DATABASE=/path/to/consultations.sqlite`; без переменной используется in-memory режим. Python evaluator остаётся fallback, а DSL не допускает произвольный Python/CLIPS-код.
+- `api.py` — FastAPI-адаптер с seed-домом, optimizer flow и SQLite snapshot storage;
+- `frontend/` — Vue 3 + TypeScript + Vite интерфейс консультаций, домов и истории.
+
+Механизм вывода реализован через `clipspy`: на каждую консультацию создаётся изолированный `clips.Environment`, загружается доверенный `data/rules.clp`, а наружу передаются только Python DTO. `clipspy` входит в основные зависимости проекта. `data/initial_rules.json` сохраняется как документационное описание и не редактируется через веб-интерфейс. Для сохранения консультаций задайте `SPPR_DATABASE=/path/to/consultations.sqlite`; без переменной используется in-memory режим.

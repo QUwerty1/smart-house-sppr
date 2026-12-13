@@ -40,18 +40,10 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(blocked.status_code, 409)
         self.assertEqual(self.client.patch("/api/devices/ac-api", json={"name": "AC"}).json()["name"], "AC")
 
-    def test_rule_test_and_publish_keep_version(self) -> None:
-        before = self.client.get("/api/rulesets").json()["items"][-1]["version"]
-        result = self.client.post(
-            "/api/rules/test",
-            json={"ruleIds": ["R07"], "facts": {"DeviceContext": {"device.mode": "normal", "device.capabilities": "eco"}}},
-        )
-        self.assertEqual(result.status_code, 200)
-        self.assertEqual(result.json()["matches"], ["R07"])
-        published = self.client.post("/api/rulesets/publish")
-        self.assertEqual(published.status_code, 200)
-        self.assertEqual(published.json()["version"], before + 1)
-        self.assertEqual(self.client.get("/api/rulesets").json()["items"][-1]["count"], 58)
+    def test_rule_editor_endpoints_are_removed(self) -> None:
+        self.assertEqual(self.client.get("/api/rules").status_code, 404)
+        self.assertEqual(self.client.post("/api/rules").status_code, 404)
+        self.assertEqual(self.client.post("/api/rulesets/publish").status_code, 404)
 
     def test_consultation_stores_active_ruleset_version(self) -> None:
         self.client.post("/api/homes", json={"id": "home-consult"})

@@ -212,6 +212,12 @@ def optimize(
         return (1 if plan.target_status is TargetStatus.UNREACHABLE else 0, -value, plan.comfort_cost)
     plans.sort(key=key)
     chosen = plans[0] if plans else EnergyPlan((), UNKNOWN, 0.0, TargetStatus.NOT_CONFIRMED if target_kwh is not UNKNOWN else TargetStatus.NOT_REQUESTED)
+    # An empty plan must not hide the only available candidate when every
+    # candidate has unknown savings. Keep the result explicitly unknown.
+    if not chosen.recommendations:
+        unknown_plans = [plan for plan in plans if plan.recommendations and plan.saving_kwh is UNKNOWN]
+        if unknown_plans:
+            chosen = unknown_plans[0]
     if mode == "target" and chosen.target_status is TargetStatus.UNREACHABLE and any(p.target_status is TargetStatus.NOT_CONFIRMED for p in plans):
         chosen = EnergyPlan(chosen.recommendations, chosen.saving_kwh, chosen.comfort_cost, TargetStatus.NOT_CONFIRMED, ("some_candidate_savings_unknown",))
     return OptimizationResult(chosen, tuple(plans if mode == "analysis" else plans[1:]), tuple(rejected))

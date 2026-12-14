@@ -47,10 +47,11 @@ def measure_for(code: str) -> SavingMeasure:
 
 
 def run_consultation(
-    facts: Mapping[Any, Any], devices: tuple[Device, ...] = ()
+    facts: Mapping[Any, Any], devices: tuple[Device, ...] = (),
+    *, rules_source: str | None = None,
 ) -> ConsultationResult:
     """Run the trusted CLIPS rules and build a value-only consultation result."""
-    matches = run_clips(facts)
+    matches = run_clips(facts, rules_source=rules_source)
     device_ids = [d.id for d in devices] or [str(facts.get("device_id", "device-1"))]
     recommendations: list[Recommendation] = []
     recommendation_indexes: dict[tuple[str, str], int] = {}

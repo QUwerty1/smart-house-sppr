@@ -1,4 +1,4 @@
-# ЭнергоДом — frontend
+# Frontend СППР энергосбережения
 
 Vue 3 + TypeScript + Vite интерфейс для REST API СППР.
 

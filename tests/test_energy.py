@@ -78,6 +78,7 @@ class EnergyTests(unittest.TestCase):
         )
         self.assertEqual(result.plan.target_status, TargetStatus.NOT_CONFIRMED)
         self.assertIs(result.plan.saving_kwh, UNKNOWN)
+        self.assertEqual(tuple(item.id for item in result.plan.recommendations), ("unknown",))
 
     def test_explanation_keeps_unknown_explicit(self) -> None:
         explanation = explain_recommendation(self.recommendation("eco"))
